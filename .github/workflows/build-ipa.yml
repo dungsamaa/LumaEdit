@@ -1,0 +1,87 @@
+name: Build iOS 27 IPA
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to attach the IPA to"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Print Xcode & SDK versions
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Run Swift Testing suite on iOS Simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available iPhone --json | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "iOS" in rt and devs:
+                  print(devs[0]["udid"])
+                  sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Testing on Simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project LumaEdit.xcodeproj \
+            -scheme LumaEdit \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -derivedDataPath build/TestDerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build unsigned iOS Release app
+        run: |
+          xcodebuild build \
+            -project LumaEdit.xcodeproj \
+            -scheme LumaEdit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf build/Payload build/LumaEdit-unsigned.ipa
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/LumaEdit.app build/Payload/
+          cd build
+          zip -qry LumaEdit-unsigned.ipa Payload
+          ls -lh LumaEdit-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LumaEdit-unsigned-ipa
+          path: build/LumaEdit-unsigned.ipa
+
+      - name: Attach IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          TAG="${TAG:-v1.0.0}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/LumaEdit-unsigned.ipa --clobber
+          fi
