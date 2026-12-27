@@ -81,7 +81,7 @@ jobs:
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG="${{ github.ref_name }}"
           fi
-          TAG="${TAG:-v1.0.0}"
+          TAG="${TAG:-v1.0.1}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" build/LumaEdit-unsigned.ipa --clobber
           fi

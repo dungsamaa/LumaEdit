@@ -8,12 +8,29 @@ struct AdjustmentPanelView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Text(model.activeControl.title)
-                    .font(.subheadline)
-                    .bold()
-                    .frame(minWidth: 76, alignment: .leading)
+        VStack(spacing: 12) {
+            VStack(spacing: 4) {
+                HStack(alignment: .center) {
+                    Text(model.activeControl.title)
+                        .font(.subheadline)
+                        .bold()
+
+                    Spacer(minLength: 8)
+
+                    Button {
+                        model.resetControl(model.activeControl)
+                    } label: {
+                        Text(displayValue > 0 ? "+\(displayValue)" : "\(displayValue)")
+                            .font(.footnote)
+                            .monospacedDigit()
+                            .foregroundStyle(displayValue == 0 ? .secondary : .primary)
+                            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(displayValue == 0)
+                    .accessibilityLabel("Đặt lại \(model.activeControl.title)")
+                }
 
                 Slider(
                     value: $model.activeControlValue,
@@ -28,19 +45,6 @@ struct AdjustmentPanelView: View {
                 )
                 .tint(.primary)
                 .accessibilityLabel(model.activeControl.title)
-
-                Button {
-                    model.resetControl(model.activeControl)
-                } label: {
-                    Text(displayValue > 0 ? "+\(displayValue)" : "\(displayValue)")
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(displayValue == 0 ? .secondary : .primary)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                }
-                .buttonStyle(.plain)
-                .disabled(displayValue == 0)
-                .accessibilityLabel("Đặt lại \(model.activeControl.title)")
             }
             .padding(.horizontal, 16)
 

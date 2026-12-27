@@ -6,9 +6,23 @@ struct PhotoCanvasView: View {
 
     @State private var zoomScale: CGFloat = 1
     @State private var gestureScale: CGFloat = 1
+    @State private var panOffset: CGSize = .zero
+    @State private var gestureOffset: CGSize = .zero
+    @State private var canvasSize: CGSize = .zero
 
     private var effectiveZoom: CGFloat {
         min(max(zoomScale * gestureScale, 1), 4)
+    }
+
+    private var effectiveOffset: CGSize {
+        guard effectiveZoom > 1 else { return .zero }
+        return clampedOffset(
+            CGSize(
+                width: panOffset.width + gestureOffset.width,
+                height: panOffset.height + gestureOffset.height
+            ),
+            for: effectiveZoom
+        )
     }
 
     var body: some View {
@@ -18,21 +32,31 @@ struct PhotoCanvasView: View {
                     .resizable()
                     .scaledToFit()
                     .scaleEffect(effectiveZoom)
+                    .offset(effectiveOffset)
                     .animation(.snappy(duration: 0.2), value: zoomScale)
                     .clipShape(.rect(cornerRadius: 12))
+                    .onGeometryChange(for: CGSize.self) { proxy in
+                        proxy.size
+                    } action: { newSize in
+                        canvasSize = newSize
+                    }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .gesture(magnifyGesture)
+                    .gesture(dragGesture, isEnabled: zoomScale > 1)
+                    .simultaneousGesture(magnifyGesture)
                     .onTapGesture(count: 2) {
-                        zoomScale = zoomScale > 1 ? 1 : 2
+                        if zoomScale > 1 {
+                            resetTransform()
+                        } else {
+                            zoomScale = 2
+                        }
                     }
                     .onLongPressGesture(
-                        minimumDuration: 0.12,
+                        // Long duration keeps pressing=true for the full hold and resets on finger lift.
+                        minimumDuration: 60,
                         maximumDistance: 30,
                         pressing: { isPressing in
-                            if model.hasEdits {
-                                model.isComparingOriginal = isPressing
-                            }
+                            model.isComparingOriginal = isPressing && model.hasEdits
                         },
                         perform: {}
                     )
@@ -63,8 +87,7 @@ struct PhotoCanvasView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onChange(of: model.photoRevision) {
-            zoomScale = 1
-            gestureScale = 1
+            resetTransform()
         }
     }
 
@@ -74,9 +97,48 @@ struct PhotoCanvasView: View {
                 gestureScale = value.magnification
             }
             .onEnded { value in
-                zoomScale = min(max(zoomScale * value.magnification, 1), 4)
+                let next = min(max(zoomScale * value.magnification, 1), 4)
                 gestureScale = 1
+                if next <= 1.02 {
+                    resetTransform()
+                } else {
+                    zoomScale = next
+                    panOffset = clampedOffset(panOffset, for: next)
+                }
             }
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture()
+            .onChanged { value in
+                gestureOffset = value.translation
+            }
+            .onEnded { value in
+                panOffset = clampedOffset(
+                    CGSize(
+                        width: panOffset.width + value.translation.width,
+                        height: panOffset.height + value.translation.height
+                    ),
+                    for: zoomScale
+                )
+                gestureOffset = .zero
+            }
+    }
+
+    private func clampedOffset(_ proposed: CGSize, for scale: CGFloat) -> CGSize {
+        let maxX = max(0, (canvasSize.width * (scale - 1)) / 2)
+        let maxY = max(0, (canvasSize.height * (scale - 1)) / 2)
+        return CGSize(
+            width: min(max(proposed.width, -maxX), maxX),
+            height: min(max(proposed.height, -maxY), maxY)
+        )
+    }
+
+    private func resetTransform() {
+        zoomScale = 1
+        gestureScale = 1
+        panOffset = .zero
+        gestureOffset = .zero
     }
 
     private var emptyState: some View {

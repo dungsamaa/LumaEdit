@@ -47,7 +47,7 @@ nonisolated enum AdjustmentControl: String, CaseIterable, Identifiable, Sendable
         case .contrast: -0.4...0.5
         case .warmth: -1.0...1.0
         case .saturation: -1.0...0.6
-        case .highlights: -1.0...0.0
+        case .highlights: -1.0...1.0
         case .shadows: -0.5...0.7
         case .fade: 0.0...1.0
         case .grain: 0.0...1.0

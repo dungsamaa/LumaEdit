@@ -8,15 +8,24 @@ struct FilterStripView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             if showsIntensity {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
+                VStack(spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(model.selectedPreset.name)
                             .font(.subheadline)
                             .bold()
+
                         Text(model.selectedPreset.subtitle)
                             .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+
+                        Spacer(minLength: 8)
+
+                        Text("\(Int((model.presetIntensity * 100).rounded()))%")
+                            .font(.footnote)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
 
@@ -33,12 +42,6 @@ struct FilterStripView: View {
                     )
                     .tint(.primary)
                     .accessibilityLabel("Cường độ bộ lọc")
-
-                    Text("\(Int((model.presetIntensity * 100).rounded()))%")
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(width: 40, alignment: .trailing)
                 }
                 .padding(.horizontal, 16)
                 .onChange(of: model.presetIntensity) {

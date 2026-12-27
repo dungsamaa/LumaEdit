@@ -181,23 +181,25 @@ actor PhotoRenderEngine {
             current = filter.outputImage ?? current
         }
 
-        if abs(adjustments.highlights) > 0.001 || abs(adjustments.shadows) > 0.001 {
+        if adjustments.highlights < -0.001 || abs(adjustments.shadows) > 0.001 {
             let filter = CIFilter.highlightShadowAdjust()
             filter.inputImage = current
-            filter.highlightAmount = Float((1.0 + adjustments.highlights).clamped(to: 0.0...1.0))
+            filter.highlightAmount = Float((1.0 + min(0, adjustments.highlights)).clamped(to: 0.0...1.0))
             filter.shadowAmount = Float(adjustments.shadows.clamped(to: -1.0...1.0))
             current = filter.outputImage ?? current
         }
 
-        if adjustments.fade > 0.001 {
+        let highlightBoost = max(0, adjustments.highlights)
+        if adjustments.fade > 0.001 || highlightBoost > 0.001 {
             let lift = adjustments.fade * 0.14
-            let rolloff = 1.0 - adjustments.fade * 0.04
+            let rolloff = (1.0 - adjustments.fade * 0.04 + highlightBoost * 0.03).clamped(to: 0.85...1.0)
+            let upperMid = (0.75 - adjustments.fade * 0.015 + highlightBoost * 0.12).clamped(to: 0.60...0.93)
             let filter = CIFilter.toneCurve()
             filter.inputImage = current
             filter.point0 = CGPoint(x: 0.0, y: lift)
             filter.point1 = CGPoint(x: 0.25, y: 0.25 + lift * 0.45)
             filter.point2 = CGPoint(x: 0.50, y: 0.50)
-            filter.point3 = CGPoint(x: 0.75, y: 0.75 - adjustments.fade * 0.015)
+            filter.point3 = CGPoint(x: 0.75, y: upperMid)
             filter.point4 = CGPoint(x: 1.0, y: rolloff)
             current = filter.outputImage ?? current
         }
@@ -257,9 +259,17 @@ actor PhotoRenderEngine {
     }
 
     private func applyGrain(strength: Double, to image: CIImage, extent: CGRect) -> CIImage {
-        guard let noise = CIFilter.randomGenerator().outputImage?.cropped(to: extent) else {
+        guard var noise = CIFilter.randomGenerator().outputImage else {
             return image
         }
+
+        // Scale grain proportionally above the 1600px preview size so 48MP exports match the preview.
+        let longest = max(extent.width, extent.height)
+        let grainScale = max(1.0, longest / 1600.0)
+        if grainScale > 1.001 {
+            noise = noise.transformed(by: CGAffineTransform(scaleX: grainScale, y: grainScale))
+        }
+        noise = noise.cropped(to: extent)
 
         let mono = CIFilter.colorControls()
         mono.inputImage = noise

@@ -31,7 +31,9 @@ final class PhotoEditorModel {
 
     private(set) var history = EditHistory()
 
-    private let engine = PhotoRenderEngine()
+    nonisolated private let engine = PhotoRenderEngine()
+    private var loadTask: Task<Void, Never>?
+    private var loadGeneration = 0
     private var renderTask: Task<Void, Never>?
     private var thumbnailTask: Task<Void, Never>?
     private var statusTask: Task<Void, Never>?
@@ -75,12 +77,14 @@ final class PhotoEditorModel {
         }
     }
 
+    // Reads effectiveAdjustments lazily on share so EditorScreen does not re-render on every slider tick.
     var shareablePhoto: ShareablePhoto {
-        let adjustments = effectiveAdjustments
-        let presetName = selectedPreset.id
-        let engine = self.engine
-        return ShareablePhoto(filename: "LumaEdit-\(presetName).jpg") {
-            try await engine.exportJPEG(adjustments: adjustments)
+        ShareablePhoto(filename: "LumaEdit.jpg") { [weak self] in
+            guard let self else {
+                throw PhotoRenderEngine.RenderError.noPhotoLoaded
+            }
+            let adjustments = await self.effectiveAdjustments
+            return try await self.engine.exportJPEG(adjustments: adjustments)
         }
     }
 
@@ -88,29 +92,17 @@ final class PhotoEditorModel {
 
     func loadPickedItem(_ item: PhotosPickerItem?) async {
         guard let item else { return }
-        isLoading = true
-        defer { isLoading = false }
-
-        do {
+        await runSerializedLoad { engine in
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 throw PhotoRenderEngine.RenderError.invalidImageData
             }
-            let preview = try await engine.loadImage(from: data)
-            applyNewPhoto(preview)
-        } catch {
-            errorMessage = error.localizedDescription
+            return try await engine.loadImage(from: data)
         }
     }
 
     func loadSamplePhoto() async {
-        isLoading = true
-        defer { isLoading = false }
-
-        do {
-            let preview = try await engine.loadSampleImage()
-            applyNewPhoto(preview)
-        } catch {
-            errorMessage = error.localizedDescription
+        await runSerializedLoad { engine in
+            try await engine.loadSampleImage()
         }
     }
 
@@ -118,6 +110,7 @@ final class PhotoEditorModel {
 
     func selectPreset(_ preset: FilterPreset) {
         guard preset.id != selectedPresetID else { return }
+        pendingUndoSnapshot = nil
         history.record(currentSnapshot)
         selectedPresetID = preset.id
         if preset.id != FilterPreset.original.id && presetIntensity < 0.05 {
@@ -155,6 +148,7 @@ final class PhotoEditorModel {
 
     func resetControl(_ control: AdjustmentControl) {
         guard manualAdjustments[keyPath: control.keyPath] != 0 else { return }
+        pendingUndoSnapshot = nil
         history.record(currentSnapshot)
         manualAdjustments[keyPath: control.keyPath] = 0
         schedulePreviewRender()
@@ -162,6 +156,8 @@ final class PhotoEditorModel {
 
     func resetAll() {
         guard hasEdits else { return }
+        pendingUndoSnapshot = nil
+        isComparingOriginal = false
         history.record(currentSnapshot)
         selectedPresetID = FilterPreset.original.id
         presetIntensity = 0.85
@@ -170,11 +166,15 @@ final class PhotoEditorModel {
     }
 
     func undo() {
+        pendingUndoSnapshot = nil
+        isComparingOriginal = false
         guard let previous = history.undo(current: currentSnapshot) else { return }
         applySnapshot(previous)
     }
 
     func redo() {
+        pendingUndoSnapshot = nil
+        isComparingOriginal = false
         guard let next = history.redo(current: currentSnapshot) else { return }
         applySnapshot(next)
     }
@@ -199,9 +199,41 @@ final class PhotoEditorModel {
 
     // MARK: - Private
 
+    private func runSerializedLoad(
+        _ operation: @escaping @Sendable (PhotoRenderEngine) async throws -> CGImage
+    ) async {
+        loadTask?.cancel()
+        loadGeneration += 1
+        let generation = loadGeneration
+        let engine = self.engine
+        isLoading = true
+
+        let task = Task {
+            defer {
+                if self.loadGeneration == generation {
+                    self.isLoading = false
+                }
+            }
+            do {
+                let preview = try await operation(engine)
+                guard !Task.isCancelled, self.loadGeneration == generation else { return }
+                self.applyNewPhoto(preview)
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, self.loadGeneration == generation else { return }
+                self.errorMessage = error.localizedDescription
+            }
+        }
+        loadTask = task
+        await task.value
+    }
+
     private func applyNewPhoto(_ preview: CGImage) {
         renderTask?.cancel()
         thumbnailTask?.cancel()
+        pendingUndoSnapshot = nil
+        isComparingOriginal = false
 
         originalPreview = preview
         renderedPreview = preview

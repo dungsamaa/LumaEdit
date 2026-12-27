@@ -3,7 +3,7 @@ import Foundation
 nonisolated struct EditAdjustments: Equatable, Sendable {
     var exposure: Double = 0       // -1.5 ... 1.5 EV
     var contrast: Double = 0       // -0.4 ... 0.5
-    var highlights: Double = 0     // -1.0 ... 0.0 (negative recovers brights)
+    var highlights: Double = 0     // -1.0 ... 1.0 (negative recovers, positive lifts)
     var shadows: Double = 0        // -0.5 ... 0.7
     var warmth: Double = 0         // -1.0 ... 1.0 (cool to warm)
     var tint: Double = 0           // -1.0 ... 1.0 (green to magenta)
@@ -57,7 +57,7 @@ nonisolated struct EditAdjustments: Equatable, Sendable {
         EditAdjustments(
             exposure: (exposure + manual.exposure).clamped(to: -2.0...2.0),
             contrast: (contrast + manual.contrast).clamped(to: -0.5...0.6),
-            highlights: (highlights + manual.highlights).clamped(to: -1.0...0.0),
+            highlights: (highlights + manual.highlights).clamped(to: -1.0...1.0),
             shadows: (shadows + manual.shadows).clamped(to: -0.6...0.85),
             warmth: (warmth + manual.warmth).clamped(to: -1.0...1.0),
             tint: (tint + manual.tint).clamped(to: -1.0...1.0),
