@@ -1,6 +1,6 @@
 import Foundation
 
-struct EditHistory: Equatable, Sendable {
+nonisolated struct EditHistory: Equatable, Sendable {
     private var undoStack: [EditSnapshot] = []
     private var redoStack: [EditSnapshot] = []
     private let limit = 40

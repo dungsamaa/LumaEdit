@@ -1,6 +1,6 @@
 import Foundation
 
-struct FilterPreset: Identifiable, Equatable, Sendable {
+nonisolated struct FilterPreset: Identifiable, Equatable, Sendable {
     let id: String
     let name: String
     let subtitle: String

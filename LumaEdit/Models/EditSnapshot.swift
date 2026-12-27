@@ -1,6 +1,6 @@
 import Foundation
 
-struct EditSnapshot: Equatable, Sendable {
+nonisolated struct EditSnapshot: Equatable, Sendable {
     var presetID: String
     var presetIntensity: Double
     var manualAdjustments: EditAdjustments

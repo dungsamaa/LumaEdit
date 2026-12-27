@@ -2,7 +2,7 @@ import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
-struct ShareablePhoto: Transferable, Sendable {
+nonisolated struct ShareablePhoto: Transferable, Sendable {
     let filename: String
     let render: @Sendable () async throws -> Data
 

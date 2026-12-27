@@ -1,6 +1,6 @@
 import Foundation
 
-enum EditorTool: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum EditorTool: String, CaseIterable, Identifiable, Sendable {
     case filters
     case adjust
 

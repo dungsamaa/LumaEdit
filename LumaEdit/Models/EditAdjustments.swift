@@ -1,6 +1,6 @@
 import Foundation
 
-struct EditAdjustments: Equatable, Sendable {
+nonisolated struct EditAdjustments: Equatable, Sendable {
     var exposure: Double = 0       // -1.5 ... 1.5 EV
     var contrast: Double = 0       // -0.4 ... 0.5
     var highlights: Double = 0     // -1.0 ... 0.0 (negative recovers brights)
@@ -76,7 +76,7 @@ struct EditAdjustments: Equatable, Sendable {
     }
 }
 
-extension Double {
+nonisolated extension Double {
     func clamped(to range: ClosedRange<Double>) -> Double {
         min(max(self, range.lowerBound), range.upperBound)
     }

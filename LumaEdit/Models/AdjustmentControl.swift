@@ -1,6 +1,6 @@
 import Foundation
 
-enum AdjustmentControl: String, CaseIterable, Identifiable, Sendable {
+nonisolated enum AdjustmentControl: String, CaseIterable, Identifiable, Sendable {
     case exposure
     case contrast
     case warmth
