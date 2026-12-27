@@ -1,0 +1,39 @@
+name: LumaEdit
+options:
+  bundleIdPrefix: com.lumaedit
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    GENERATE_INFOPLIST_FILE: NO
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+targets:
+  LumaEdit:
+    type: application
+    platform: iOS
+    sources:
+      - path: LumaEdit
+    info:
+      path: Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lumaedit.app
+        INFOPLIST_FILE: Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+  LumaEditTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: LumaEditTests
+    dependencies:
+      - target: LumaEdit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lumaedit.tests
+        GENERATE_INFOPLIST_FILE: YES
