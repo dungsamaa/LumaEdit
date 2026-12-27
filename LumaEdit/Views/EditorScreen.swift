@@ -131,26 +131,36 @@ struct EditorScreen: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(EditorTool.allCases) { tool in
-                    let isSelected = model.activeTool == tool
-
-                    Button {
-                        withAnimation(.snappy(duration: 0.22)) {
-                            model.activeTool = tool
-                        }
-                    } label: {
-                        Label(tool.title, systemImage: tool.systemImage)
-                            .font(.subheadline)
-                            .bold(isSelected)
-                            .foregroundStyle(isSelected ? .primary : .secondary)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 44)
-                            .contentShape(.capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .capsule, isEnabled: isSelected)
-                    .glassEffectID(tool.rawValue, in: toolNamespace)
+                    toolButton(for: tool)
                 }
             }
         }
+    }
+
+    private func toolButton(for tool: EditorTool) -> some View {
+        let isSelected = model.activeTool == tool
+
+        return Button {
+            withAnimation(.snappy(duration: 0.22)) {
+                model.activeTool = tool
+            }
+        } label: {
+            Label(tool.title, systemImage: tool.systemImage)
+                .font(.subheadline)
+                .bold(isSelected)
+                .foregroundStyle(isSelected ? .primary : .secondary)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .contentShape(.capsule)
+                .background {
+                    if isSelected {
+                        Capsule()
+                            .fill(.clear)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .glassEffectID("active-tool", in: toolNamespace)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
     }
 }
